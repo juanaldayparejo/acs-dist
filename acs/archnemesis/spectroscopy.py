@@ -16,6 +16,7 @@
 
 import numpy as np
 import archnemesis as ans
+import acs
 
 location_lbl_tables_hitran24 = "/exomars/retrievals/nemesis/spectroscopy/LBLtables/ACSMIR/HITRAN24/"
 
