@@ -395,7 +395,7 @@ def create_lbltable_mir(position,gasID,isoID,
                     pf_database=pf_file,           #Partition function database (default = TIPS2025)
                     cont_database=None,            #Pseudo-continuum database (If not None, it will use the same as the line_database)
                     include_pressure_shift=True,   #Flag to include pressure shift in the waveumbers
-                    n_chunks=n_cores,              #Number of chunks to split the wavenumber grid into for the calculations (default = 1, i.e. no splitting)
+                    n_chunks=n_cores*4,            #Number of chunks to split the wavenumber grid into for the calculations (default = 1, i.e. no splitting)
                     n_cores=n_cores,               #Number of cores to use in the calculations (if >1, parallel processes are used. maximum value is n_chunks) 
                     write_hdf5=True,               #If True, write the output in HDF5 format (default = False, i.e. write in binary .lta format)
     )
