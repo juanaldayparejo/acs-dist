@@ -19,9 +19,11 @@ import acs
 import numpy as np
 import matplotlib.pyplot as plt
 
+datadir_nir_v1 = '/exomars/data/external/tgo/acs/nir_retrievals/2025_H2O_TP/'
+
 #####################################################################################################################################
 
-def prepare_nir_inputs_pt_v1(orbit,nflag,Datadir_NIR='/exomars/data/external/tgo/acs/nir_retrievals/2025_H2O_TP/'):
+def prepare_nir_inputs_pt_v1(orbit,nflag,Datadir_NIR=datadir_nir_v1):
     """
 
     FUNCTION NAME : prepare_nir_inputs_pt_v1()
@@ -78,7 +80,7 @@ def prepare_nir_inputs_pt_v1(orbit,nflag,Datadir_NIR='/exomars/data/external/tgo
 
 #####################################################################################################################################
 
-def prepare_nir_inputs_h2o_v1(orbit,nflag,Datadir_NIR='/exomars/data/external/tgo/acs/nir_retrievals/2025_H2O_TP/'):
+def prepare_nir_inputs_h2o_v1(orbit,nflag,Datadir_NIR=datadir_nir_v1):
     """
 
     FUNCTION NAME : prepare_nir_inputs_h2o_v1()
