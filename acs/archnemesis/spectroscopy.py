@@ -18,7 +18,7 @@ import numpy as np
 import archnemesis as ans
 import acs
 
-location_lbl_tables_hitran24 = "/exomars/retrievals/nemesis/spectroscopy/LBLtables/ACSMIR/HITRAN24/"
+location_lbl_tables = "/lustre/home/iaa/jalday/data/lbltables/mir/"
 
 ###############################################################################################
 
@@ -136,7 +136,7 @@ def create_spectroscopy_lookup_class(
 
 ###############################################################################################
 
-def location_lls_acsmir_hitran24(ngas,gasID,isoID,Datadir=location_lbl_tables_hitran24,online_k=True):
+def location_lls_acsmir_hitran24(ngas,gasID,isoID,Datadir=location_lbl_tables,online_k=True):
 
     """
 
@@ -235,8 +235,50 @@ def location_lls_acsmir_hitran24(ngas,gasID,isoID,Datadir=location_lbl_tables_hi
 
 ###############################################################################################
 
+def location_lls_acsmir(position,gasID,isoID,Datadir=location_lbl_tables):
+
+    """
+
+    FUNCTION NAME : location_lls_acsmir_hitran24()
+
+    DESCRIPTION : Create array with the location of the line-by-line tables for ACS MIR retrievals
+
+    INPUTS : 
+
+        ngas :: Number of active gases 
+        gasID(ngas) :: RADTRAN ID of each gas
+        isoID(ngas) :: RADTRAN isotopologue ID (0 for all isotopes)
+
+    OPTIONAL INPUTS: None
+            
+    OUTPUTS : 
+ 
+        location(ngas) :: Path to the line-by-line tables
+
+    CALLING SEQUENCE:
+
+        location = location_lls_acsmir(runname,ngas,gasID,isoID)
+
+    MODIFICATION HISTORY : Juan Alday (29/08/2019)
+
+    """
+
+    outnames = []
+
+    for i in range(len(gasID)):
+
+        #Creating filename
+        gasname = ans.Data.gas_data.id_to_name(gasID[i],isoID[i])
+        outname = "ACSMIR_POSITION"+str(position)+"_WN_"+gasname+".h5"
+
+        outnames.append(Datadir+"/"+outname)
+
+    return outnames
+
+###############################################################################################
+
 def create_spectroscopy_lookup_hitran24(
-    ngas,gasID,isoID,Datadir=location_lbl_tables_hitran24,online_k=True
+    ngas,gasID,isoID,Datadir=location_lbl_tables,online_k=True
     ):
 
     """
@@ -321,7 +363,7 @@ def create_lbltable_mir(position,gasID,isoID,
 
     #Creating filename
     gasname = ans.Data.gas_data.id_to_name(gasID,isoID)
-    outname = "ACSMIR_POSITION"+str(position)+"_WN_"+gasname
+    outname = "ACSMIR_POSITION"+str(position)+"_WN_"+gasname+".h5"
 
     #Self-shielding fractions
     self_frac = 0.0
