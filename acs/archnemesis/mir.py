@@ -20,7 +20,7 @@ import acs
 import matplotlib.pyplot as plt
 import sys,os
 
-location_lbl_tables_hitran24 = "/exomars/retrievals/nemesis/spectroscopy/LBLtables/ACSMIR/HITRAN24/"
+location_lbl_tables = "/lustre/home/iaa/jalday/data/lbltables/mir/"
 
 #########################################################################################################################################
 
@@ -459,7 +459,7 @@ def create_measurement_general(
 
 ###############################################################################################
 
-def location_lls_acsmir_hitran24(ngas,gasID,isoID,Datadir=location_lbl_tables_hitran24,online_k=True):
+def location_lls_acsmir_hitran24(ngas,gasID,isoID,Datadir=location_lbl_tables,online_k=True):
 
     """
 
@@ -558,14 +558,55 @@ def location_lls_acsmir_hitran24(ngas,gasID,isoID,Datadir=location_lbl_tables_hi
 
 ###############################################################################################
 
-def create_spectroscopy(Window,
-                        Datadir=location_lbl_tables_hitran24,online_k=True):
+def location_lls_acsmir(position,gasID,isoID,Datadir=location_lbl_tables):
 
     """
-    FUNCTION NAME : create_spectroscopy_lookup_hitran24()
 
-    DESCRIPTION : Function to create the archNEMESIS Spectroscopy class based on the 
-                    HITRAN24 format
+    FUNCTION NAME : location_lls_acsmir_hitran24()
+
+    DESCRIPTION : Create array with the location of the line-by-line tables for ACS MIR retrievals
+
+    INPUTS : 
+
+        ngas :: Number of active gases 
+        gasID(ngas) :: RADTRAN ID of each gas
+        isoID(ngas) :: RADTRAN isotopologue ID (0 for all isotopes)
+
+    OPTIONAL INPUTS: None
+            
+    OUTPUTS : 
+ 
+        location(ngas) :: Path to the line-by-line tables
+
+    CALLING SEQUENCE:
+
+        location = location_lls_acsmir(runname,ngas,gasID,isoID)
+
+    MODIFICATION HISTORY : Juan Alday (29/08/2019)
+
+    """
+
+    outnames = []
+
+    for i in range(len(gasID)):
+
+        #Creating filename
+        gasname = ans.Data.gas_data.id_to_name(gasID[i],isoID[i])
+        outname = "ACSMIR_POSITION"+str(position)+"_WN_"+gasname+".h5"
+
+        outnames.append(Datadir+"/"+outname)
+
+    return outnames
+
+###############################################################################################
+
+def create_spectroscopy(Window,
+                        Datadir=location_lbl_tables,online_k=True):
+
+    """
+    FUNCTION NAME : create_spectroscopy()
+
+    DESCRIPTION : Function to create the archNEMESIS Spectroscopy class for MIR
 
     INPUTS : 
 
@@ -593,7 +634,9 @@ def create_spectroscopy(Window,
     isos = acs.mir.spectral_windows.process_orders_info[Window]["ISOact"]
     ngas = len(ids)
 
-    lbl_tables = location_lls_acsmir_hitran24(ngas,ids,isos,Datadir=Datadir,online_k=online_k)
+    position = acs.mir.spectral_windows.process_orders_info[Window]["Position"]
+
+    lbl_tables = location_lls_acsmir(position,gasID,isoID,Datadir=Datadir)
     Spectroscopy = acs.archnemesis.spectroscopy.create_spectroscopy_lookup_class(lbl_tables)
 
     return Spectroscopy
