@@ -25,7 +25,8 @@ setup(
       'joblib',
       'h5py',
       'astropy',
-      'paramiko'
+      'paramiko',
+      'lmfit',
     ],
     extras_require={
         'docs': ['sphinx', 'sphinx_rtd_theme'],
