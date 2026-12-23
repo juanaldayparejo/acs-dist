@@ -305,7 +305,7 @@ def fit_ils_ave_rows(ACS_datadir,Observation,Window,Rows,Caldir,mintrans=0.1,hse
     Spectroscopy.NGAS = len(gasIDact)
     Spectroscopy.ILBL = 2
 
-    llslocation = acs.archnemesis.mir.location_lls_acsmir_hitran24(len(gasIDact),gasIDact,isoIDact)
+    llslocation = acs.archnemesis.mir.location_lls_acsmir(len(gasIDact),gasIDact,isoIDact)
 
     Spectroscopy.LOCATION = llslocation
     Spectroscopy.ONLINE = True
@@ -591,6 +591,9 @@ def fit_ils_ave_rows(ACS_datadir,Observation,Window,Rows,Caldir,mintrans=0.1,hse
     ax1.set_ylabel('Transmission')
     plt.tight_layout()
 
+    if os.path.exists(Caldir+'Summary_Plots/')==False:
+        os.mkdir(Caldir+'Summary_Plots/')
+
     if os.path.exists(Caldir+'Summary_Plots/'+Window)==False:
         os.mkdir(Caldir+'Summary_Plots/'+Window)
 
@@ -606,6 +609,9 @@ def fit_ils_ave_rows(ACS_datadir,Observation,Window,Rows,Caldir,mintrans=0.1,hse
     ##########################################################################################
     
     #Creating folder if it does not exist
+    if os.path.exists(Caldir+'Calibration_Files/')==False:
+        os.mkdir(Caldir+'Calibration_Files/')
+
     if os.path.exists(Caldir+'Calibration_Files/'+Window)==False:
         os.mkdir(Caldir+'Calibration_Files/'+Window)
 
@@ -914,7 +920,8 @@ def fit_ils_multiple_rows(ACS_datadir,Observation,Window,Rows,Caldir,
     Spectroscopy.NGAS = len(gasIDact)
     Spectroscopy.ILBL = 2
 
-    llslocation = acs.archnemesis.mir.location_lls_acsmir_hitran24(len(gasIDact),gasIDact,isoIDact)
+    #llslocation = acs.archnemesis.mir.location_lls_acsmir_hitran24(len(gasIDact),gasIDact,isoIDact)
+    llslocation = acs.archnemesis.mir.location_lls_acsmir(Position,gasIDact,isoIDact)
 
     Spectroscopy.LOCATION = llslocation
     Spectroscopy.ONLINE = True
@@ -1188,6 +1195,9 @@ def fit_ils_multiple_rows(ACS_datadir,Observation,Window,Rows,Caldir,
     ax1.set_ylabel('Transmission')
     plt.tight_layout()
 
+    if os.path.exists(Caldir+'Summary_Plots/')==False:
+        os.mkdir(Caldir+'Summary_Plots/')
+
     if os.path.exists(Caldir+'Summary_Plots/'+Window)==False:
         os.mkdir(Caldir+'Summary_Plots/'+Window)
 
@@ -1198,11 +1208,15 @@ def fit_ils_multiple_rows(ACS_datadir,Observation,Window,Rows,Caldir,
     ##########################################################################################
     
     #Creating folder if it does not exist
+    #Creating folder if it does not exist
+    if os.path.exists(Caldir+'Calibration_Files/')==False:
+        os.mkdir(Caldir+'Calibration_Files/')
+
     if os.path.exists(Caldir+'Calibration_Files/'+Window)==False:
         os.mkdir(Caldir+'Calibration_Files/'+Window)
 
     for i in range(Measurement.NGEOM):
-        print('saving file for Row '+str(IRows[i]))
+        print('saving file for '+Observation+' Window '+str(Window)+', Row '+str(IRows[i]))
 
         #Creating folder if it does not exist
         if os.path.exists(Caldir+'Calibration_Files/'+Window+'/row'+str(IRows[i]))==False:
