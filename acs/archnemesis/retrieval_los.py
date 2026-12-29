@@ -923,3 +923,346 @@ def read_output(filename):
     return data
 
 
+###############################################################################################################
+###############################################################################################################
+###############################################################################################################
+###############################################################################################################
+###############################################################################################################
+###############################################################################################################
+###############################################################################################################
+###############################################################################################################
+
+# VERTICAL RETRIEVAL - RETRIEVE LOCAL DENSITY PROFILES FROM SLANT DENSITY PROFILES
+
+###############################################################################################################
+###############################################################################################################
+###############################################################################################################
+###############################################################################################################
+###############################################################################################################
+###############################################################################################################
+###############################################################################################################
+###############################################################################################################
+
+
+import numpy as np
+from numpy.polynomial.legendre import leggauss
+import warnings
+
+
+def calc_geometry_matrix(tangent_height, altitude, planet_radius):
+    """
+    Calculate the geometrical matrix relating local number
+    densities to slant column densities, assuming spherical
+    symmetry and linear interpolation between altitude nodes.
+
+    Parameters
+    ----------
+    tangent_height : ndarray (M,)
+        Tangent heights in km. May be irregularly spaced.
+
+    altitude : ndarray (N,)
+        Local density retrieval grid in km, in increasing order.
+
+    planet_radius : float
+        Local planetary radius in km.
+
+    Returns
+    -------
+    A : ndarray (M, N)
+        Geometrical matrix in cm, relating local number
+        densities (molecules/cm3) to slant column densities
+        (molecules/cm2).
+    """
+
+    tangent_height = np.asarray(tangent_height, dtype=float)
+    altitude = np.asarray(altitude, dtype=float)
+
+    M = len(tangent_height)
+    N = len(altitude)
+
+    # Checking altitude grids
+    if np.any(np.diff(altitude) <= 0):
+        raise ValueError("Altitude grid must be increasing.")
+
+    if np.min(tangent_height) < altitude[0]:
+        raise ValueError("Lowest tangent height is below retrieval grid.")
+
+    if np.max(tangent_height) >= altitude[-1]:
+        raise ValueError("Highest tangent height must be below top of grid.")
+
+    # Calculating radii
+    rt = planet_radius + tangent_height
+    r = planet_radius + altitude
+
+    # Initialising geometrical matrix
+    A = np.zeros((M, N))
+
+    # Gaussian quadrature nodes and weights
+    x, w = leggauss(16)
+
+    # Loop over tangent measurements
+    for i in range(M):
+
+        ri = rt[i]
+
+        # Loop over atmospheric layers
+        for j in range(N - 1):
+
+            r1 = r[j]
+            r2 = r[j + 1]
+
+            # Skip layers entirely below the tangent point
+            if r2 <= ri:
+                continue
+
+            # Account for partially intersected layers
+            rmin = max(r1, ri)
+
+            # Integration limits along the line of sight
+            s1 = np.sqrt((rmin - ri) * (rmin + ri))
+            s2 = np.sqrt((r2 - ri) * (r2 + ri))
+
+            # Gaussian quadrature sampling points
+            s = 0.5 * (s2 - s1) * x + 0.5 * (s2 + s1)
+
+            # Corresponding distances from planetary centre
+            rs = np.sqrt(ri**2 + s**2)
+
+            # Linear interpolation weights
+            f1 = (r2 - rs) / (r2 - r1)
+            f2 = (rs - r1) / (r2 - r1)
+
+            # Integrating over both sides of the tangent point
+            A[i, j] += (s2 - s1) * np.sum(w * f1)
+            A[i, j + 1] += (s2 - s1) * np.sum(w * f2)
+
+    # Converting path lengths from km to cm
+    A *= 1.0e5
+
+    return A
+
+#######################################################################################################
+
+def calc_regularization_matrix(altitude):
+    """
+    Calculate the second-derivative regularization matrix
+    following Quemerais et al. (2006).
+
+    Parameters
+    ----------
+    altitude : ndarray (N,)
+        Regularly spaced altitude grid in km.
+
+    Returns
+    -------
+    L : ndarray (N, N)
+        Regularization matrix in km^-2.
+    """
+
+    altitude = np.asarray(altitude, dtype=float)
+
+    N = len(altitude)
+
+    if N < 3:
+        raise ValueError("At least three altitude levels are required.")
+
+    dz = altitude[1] - altitude[0]
+
+    if dz <= 0 or not np.allclose(np.diff(altitude), dz):
+        raise ValueError("Altitude grid must be increasing and regularly spaced.")
+
+    # Defining second-derivative operator
+    L = (
+        -2.0 * np.eye(N)
+        + np.eye(N, k=1)
+        + np.eye(N, k=-1)
+    )
+
+    # Boundary conditions following Quemerais et al.
+    L[0, 0] = -1.0
+    L[-1, -1] = -1.0
+
+    L /= dz**2
+
+    return L
+
+########################################################################################################
+
+def vertical_inversion(
+    altitude,
+    tangent_height,
+    planet_radius,
+    slant_density,
+    slant_density_err,
+    lambda0,
+    max_iter=30,
+    tol=1.0e-3,
+    initial_strength=0.01
+):
+    """
+    Retrieve local number densities from slant column densities
+    using iterative Tikhonov regularization following
+    Quemerais et al. (2006).
+
+    Parameters
+    ----------
+    tangent_height : ndarray (M,)
+        Tangent heights in km. May be irregularly spaced.
+
+    altitude : ndarray (N,)
+        Local density retrieval grid in km, in increasing order.
+
+    planet_radius : float
+        Local planetary radius in km.
+
+    slant_density : ndarray (M,)
+        Measured slant column densities in molecules/cm2.
+
+    slant_density_err : ndarray (M,)
+        Measurement uncertainties in molecules/cm2.
+
+    lambda0 : float
+        Regularization coefficient in km^4.
+
+    max_iter : int
+        Maximum number of iterations.
+
+    tol : float
+        Relative convergence threshold for density uncertainties.
+
+    initial_strength : float
+        Dimensionless regularization strength used to initialize
+        a rank-deficient inversion.
+
+    Returns
+    -------
+    result : dict
+        Retrieved densities, uncertainties, covariance,
+        gain matrix and averaging kernels.
+    """
+
+    # Calculating geometrical and regularization matrices
+    A = calc_geometry_matrix(
+        tangent_height, altitude, planet_radius
+    )
+
+    L = calc_regularization_matrix(altitude)
+
+    y = np.asarray(slant_density, dtype=float)
+    y_err = np.asarray(slant_density_err, dtype=float)
+
+    M, N = A.shape
+
+    if np.any(y_err <= 0):
+        raise ValueError("Measurement uncertainties must be positive.")
+
+    if lambda0 <= 0 or initial_strength <= 0:
+        raise ValueError("Regularization strengths must be positive.")
+
+    if max_iter < 1:
+        raise ValueError("At least one iteration is required.")
+
+    # Measurement covariance matrix and its inverse
+    S_y = np.diag(y_err**2)
+    S_y_inv = np.diag(1.0 / y_err**2)
+
+    # Calculating constant matrices
+    ATS = A.T @ S_y_inv
+    ATSA = ATS @ A
+
+    # Auxiliary function to calculate the gain matrix
+    def calc_gain(lambda_s):
+
+        # Altitude-dependent regularization matrix
+        Lambda = np.diag(lambda_s)
+
+        # Gain matrix (Equation 10)
+        K = np.linalg.solve(
+            ATSA + L.T @ Lambda @ L,
+            ATS
+        )
+
+        # Propagating measurement uncertainties
+        S_n = K @ S_y @ K.T
+
+        return K, S_n
+
+    # INITIALIZATION
+    if np.linalg.matrix_rank(A / y_err[:, None]) == N:
+
+        # Unregularized inversion
+        lambda_s = np.zeros(N)
+
+    else:
+
+        # Weak, constant regularization
+        alpha = (
+            initial_strength
+            * np.trace(ATSA)
+            / np.trace(L.T @ L)
+        )
+
+        lambda_s = np.full(N, alpha)
+
+    K, S_n = calc_gain(lambda_s)
+
+    sigma_n = np.sqrt(np.diag(S_n))
+
+    # ITERATIVE REGULARIZATION
+    converged = False
+
+    for iteration in range(max_iter):
+
+        if np.any(sigma_n <= 0):
+            raise ValueError("Non-positive density uncertainty.")
+
+        # Updating the altitude-dependent regularization
+        # (paragraph 60)
+        lambda_s = lambda0 / sigma_n**2
+
+        # Calculating the regularized solution
+        K, S_n = calc_gain(lambda_s)
+
+        sigma_n_new = np.sqrt(np.diag(S_n))
+
+        # Checking convergence
+        relative_change = np.max(
+            np.abs(sigma_n_new - sigma_n) / sigma_n
+        )
+
+        sigma_n = sigma_n_new
+
+        if relative_change < tol:
+            converged = True
+            break
+
+    if not converged:
+        warnings.warn("Vertical inversion did not converge.")
+
+    # FINAL RESULTS
+
+    # Retrieved local density profile
+    local_density = K @ y
+
+    # Averaging kernel matrix
+    averaging_kernel = K @ A
+
+    # Fitted slant column densities
+    fitted_slant_density = A @ local_density
+
+    # Chi-squared
+    residual = y - fitted_slant_density
+    chi2 = residual.T @ S_y_inv @ residual
+
+    return {
+        "local_density": local_density,
+        "local_density_err": sigma_n,
+        "local_density_covariance": S_n,
+        "gain_matrix": K,
+        "averaging_kernel": averaging_kernel,
+        "fitted_slant_density": fitted_slant_density,
+        "lambda_s": lambda_s,
+        "chi2": chi2,
+        "iterations": iteration + 1,
+        "converged": converged
+    }
